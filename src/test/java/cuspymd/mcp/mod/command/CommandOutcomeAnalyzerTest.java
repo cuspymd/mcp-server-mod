@@ -119,6 +119,8 @@ public class CommandOutcomeAnalyzerTest {
         "Set Player248's game mode to Survival Mode",
         "Applied effect Speed to Player248",
         "Applied effect Speed to 3 targets",
+        "Applied 2 effect(s) to Player248",
+        "Applied 2 effect(s) to 3 targets",
         "Applied enchantment Sharpness V to Player248's item",
         "Applied enchantment Sharpness V to 2 entities"
     })
@@ -175,6 +177,7 @@ public class CommandOutcomeAnalyzerTest {
         "Could not parse command: test",
         "Unable to apply this effect (target is either immune to effects, or has something stronger)",
         "Unable to summon entity",
+        "Unable to apply 2 effect(s) (Player248 is either immune to effects, or has something stronger)",
         "That player does not exist",
         "Time marker minecraft:nope does not exist for clock minecraft:overworld",
         "No blocks were filled",

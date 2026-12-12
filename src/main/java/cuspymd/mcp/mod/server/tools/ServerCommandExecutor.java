@@ -116,8 +116,9 @@ public class ServerCommandExecutor implements ICommandExecutor {
                         }
                     });
 
-                    // Run the command the way vanilla does and count successful executions through the
-                    // source's result callback.
+                    // Minecraft 26.4 no longer exposes the command dispatcher (Commands.getDispatcher()
+                    // was removed; parsing goes through Commands.parseBox()). Run the command the way
+                    // vanilla does and count successful executions through the source's result callback.
                     // The callback's success flag is used rather than the command's int result: some
                     // successful commands return 0 or -1 (e.g. "weather clear" returns its duration, -1).
                     // Parse and execution errors are sent to the source and end up in `messages`.
