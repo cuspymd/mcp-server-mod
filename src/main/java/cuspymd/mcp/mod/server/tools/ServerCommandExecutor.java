@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ServerCommandExecutor implements ICommandExecutor {
     private static final Logger LOGGER = LoggerFactory.getLogger(ServerCommandExecutor.class);
@@ -115,10 +116,22 @@ public class ServerCommandExecutor implements ICommandExecutor {
                         }
                     });
 
+                    // Run the command the way vanilla does and count successful executions through the
+                    // source's result callback.
+                    // The callback's success flag is used rather than the command's int result: some
+                    // successful commands return 0 or -1 (e.g. "weather clear" returns its duration, -1).
+                    // Parse and execution errors are sent to the source and end up in `messages`.
+                    AtomicInteger successfulExecutions = new AtomicInteger();
+                    CommandSourceStack executingSource = capturingSource.withCallback((success, result) -> {
+                        if (success) {
+                            successfulExecutions.incrementAndGet();
+                        }
+                    });
+
                     int successCount = 0;
                     try {
-                        // The actual execute method for commands in this mappings version for parsing and execution
-                        successCount = server.getCommands().getDispatcher().execute(command, capturingSource);
+                        server.getCommands().performPrefixedCommand(executingSource, command);
+                        successCount = successfulExecutions.get();
                     } catch (Exception ex) {
                         messages.add("Execution failed: " + ex.getMessage());
                     }
