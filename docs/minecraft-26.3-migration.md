@@ -60,6 +60,34 @@ Run with OpenJDK 25.0.5:
 
 Mixin targets are only resolved at runtime when the client mixin config is applied, so compile success alone does not prove the chat mixin applies. The `javap` check above was done to cover that gap.
 
+### Client runtime check (`runClient`, headless)
+
+The dev client was run in the cloud container under Xvfb with Mesa software rendering:
+
+```bash
+# packages: xvfb, mesa-vulkan-drivers (lavapipe); XDG_RUNTIME_DIR set to a private dir
+xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" ./gradlew runClient
+```
+
+- **Render backend:** the client fell back to **Vulkan** (`llvmpipe`, Mesa 25.2.8). OpenGL could not start under Xvfb (`Failed to create window for OpenGL context: Couldn't find matching GLX visual`), although `glxinfo` reports a working llvmpipe OpenGL 4.5 core context. This is a limitation of the headless setup, not of the mod; the OpenGL path still needs a check on a real display.
+- **World:** a new singleplayer world (Allow Commands: ON) was created through the UI with `xdotool`. `--quickPlaySingleplayer` only opens worlds that already exist.
+- **No mixin warnings or errors** were logged for `mcp-server-mod`.
+
+MCP calls made over HTTP (`POST http://localhost:8080/mcp`):
+
+| Call | Result |
+| --- | --- |
+| `initialize`, `tools/list` | OK; tools: `execute_commands`, `get_player_info`, `get_blocks_in_area`, `take_screenshot` |
+| `execute_commands` (`say`, `time set day`, `setblock … gold_block`, `setblock … not_a_block`) | All chat captured: player chat `[Player248] …`, system feedback, and the error plus its `<--[HERE]` line. `setblock` -> `applied`, invalid block -> `rejected_by_game` |
+| `get_player_info` | OK (position, rotation, health, dimension, time) |
+| `get_blocks_in_area` | OK; returned the placed `minecraft:gold_block` |
+| `take_screenshot` | OK on the Vulkan backend; 854x480 PNG of the in-game view |
+
+### Existing issue found (not a 26.3 regression)
+
+`time set day` was reported as `status: "unknown"`. `CommandOutcomeAnalyzer` looks for the success text `set the time`, but the time command now uses clocks and time markers and prints `Set %s to time marker %s` (or `Set %s to %s tick(s)` for numbers). The 26.2 client's `en_us.json` already has these strings, so this predates 26.3 and was left unchanged in this port. The success markers also don't cover `gamemode` (`Set own game mode to …`), `effect` (`Applied effect …`) or `enchant` (`Applied enchantment …`).
+
 ## Follow-up
 
-- Run `runClient` in a graphical environment to confirm at runtime that the chat-capture mixin applies and that `take_screenshot` works (including under the Vulkan backend, still pending from 26.2).
+- Re-test `take_screenshot` with the OpenGL backend on a real display.
+- Fix the `CommandOutcomeAnalyzer` success markers for `time`, `gamemode`, `effect` and `enchant` in a separate change.
