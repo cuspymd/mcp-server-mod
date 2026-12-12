@@ -14,7 +14,22 @@ public final class CommandOutcomeAnalyzer {
         "no entity was found",
         "is not holding any item",
         "invalid",
-        "error"
+        "error",
+        // "Can't find element '%s' of type '%s'", "Can't give more than %s of %s", ...
+        "can't",
+        "couldn't",
+        // "Could not set the block", "Could not parse command: %s"
+        "could not",
+        // "Unable to apply this effect ...", "Unable to summon entity"
+        "unable to",
+        // "That player does not exist", "Time marker %s does not exist for clock %s"
+        "does not exist",
+        // "No blocks were filled" / "No blocks were cloned" (checked before the "filled" success marker)
+        "no blocks were",
+        // "Nothing changed. Targets either have no item in their hands ..." (enchant)
+        "nothing changed",
+        // "Too many blocks in the specified area (maximum %s, but specified %s)"
+        "too many blocks"
     );
 
     private static final List<String> SUCCESS_MARKERS = List.of(
