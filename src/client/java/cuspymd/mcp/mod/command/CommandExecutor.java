@@ -438,7 +438,8 @@ public class CommandExecutor implements cuspymd.mcp.mod.command.ICommandExecutor
             return normalizedMessage.contains("game mode to");
         }
         if (EFFECT_VERBS.contains(commandVerb)) {
-            return normalizedMessage.contains("applied effect");
+            return normalizedMessage.contains("applied effect")
+                || normalizedMessage.contains("effect(s) to");
         }
         if (ENCHANT_VERBS.contains(commandVerb)) {
             return normalizedMessage.contains("applied enchantment");

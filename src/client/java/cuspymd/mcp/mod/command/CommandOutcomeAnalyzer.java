@@ -50,6 +50,9 @@ public final class CommandOutcomeAnalyzer {
         "game mode to",
         // effect give: "Applied effect %s to %s" (failure is "Unable to apply this effect ...")
         "applied effect",
+        // effect give with several effects (26.4+, e.g. a tag): "Applied %s effect(s) to %s"
+        // (failure is "Unable to apply %s effect(s) (...)", which has no "effect(s) to")
+        "effect(s) to",
         // enchant: "Applied enchantment %s to %s's item"
         "applied enchantment"
     );

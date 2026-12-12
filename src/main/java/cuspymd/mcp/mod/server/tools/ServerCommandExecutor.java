@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ServerCommandExecutor implements ICommandExecutor {
     private static final Logger LOGGER = LoggerFactory.getLogger(ServerCommandExecutor.class);
@@ -115,10 +116,21 @@ public class ServerCommandExecutor implements ICommandExecutor {
                         }
                     });
 
+                    // Minecraft 26.4 no longer exposes the command dispatcher (Commands.getDispatcher()
+                    // was removed; parsing goes through Commands.parseBox()). Run the command the way
+                    // vanilla does and collect the result through the source's result callback.
+                    // Parse and execution errors are sent to the source and end up in `messages`.
+                    AtomicInteger resultSum = new AtomicInteger();
+                    CommandSourceStack executingSource = capturingSource.withCallback((success, result) -> {
+                        if (success) {
+                            resultSum.addAndGet(result);
+                        }
+                    });
+
                     int successCount = 0;
                     try {
-                        // The actual execute method for commands in this mappings version for parsing and execution
-                        successCount = server.getCommands().getDispatcher().execute(command, capturingSource);
+                        server.getCommands().performPrefixedCommand(executingSource, command);
+                        successCount = resultSum.get();
                     } catch (Exception ex) {
                         messages.add("Execution failed: " + ex.getMessage());
                     }
