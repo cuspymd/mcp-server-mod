@@ -30,6 +30,9 @@ public class CommandExecutor implements cuspymd.mcp.mod.command.ICommandExecutor
     private static final Set<String> SUMMON_VERBS = Set.of("summon");
     private static final Set<String> WEATHER_VERBS = Set.of("weather");
     private static final Set<String> TIME_VERBS = Set.of("time");
+    private static final Set<String> GAMEMODE_VERBS = Set.of("gamemode");
+    private static final Set<String> EFFECT_VERBS = Set.of("effect");
+    private static final Set<String> ENCHANT_VERBS = Set.of("enchant");
     private static final Set<String> CHAT_OUTPUT_VERBS = Set.of("say", "tell", "title");
     
     private final MCPConfig config;
@@ -429,7 +432,16 @@ public class CommandExecutor implements cuspymd.mcp.mod.command.ICommandExecutor
             return normalizedMessage.contains("set the weather");
         }
         if (TIME_VERBS.contains(commandVerb)) {
-            return normalizedMessage.contains("set the time");
+            return CommandOutcomeAnalyzer.isTimeSetSuccess(normalizedMessage);
+        }
+        if (GAMEMODE_VERBS.contains(commandVerb)) {
+            return normalizedMessage.contains("game mode to");
+        }
+        if (EFFECT_VERBS.contains(commandVerb)) {
+            return normalizedMessage.contains("applied effect");
+        }
+        if (ENCHANT_VERBS.contains(commandVerb)) {
+            return normalizedMessage.contains("applied enchantment");
         }
 
         return CommandOutcomeAnalyzer.hasSuccessMarker(normalizedMessage);

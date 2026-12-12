@@ -103,4 +103,52 @@ public class CommandExecutorMessageFilterTest {
             filtered
         );
     }
+
+    // Issue #18: the time-marker message must be picked as feedback for "time set day".
+    @Test
+    public void timeMarkerMessageIsSelectedForTimeCommand() {
+        String message = "Set minecraft:overworld to time marker minecraft:day";
+        List<ChatMessageCapture.CapturedMessage> messages = List.of(
+            new ChatMessageCapture.CapturedMessage(message, 100L, ChatMessageCapture.MessageSource.SYSTEM)
+        );
+
+        List<String> filtered = CommandExecutor.selectMessagesForOutcome("time set day", messages);
+
+        assertEquals(List.of(message), filtered);
+        assertEquals("applied", CommandOutcomeAnalyzer.analyze(true, filtered, "fallback").status());
+    }
+
+    @Test
+    public void timeTicksMessageIsSelectedForTimeCommand() {
+        String message = "Set minecraft:overworld to 1000 tick(s)";
+        List<ChatMessageCapture.CapturedMessage> messages = List.of(
+            new ChatMessageCapture.CapturedMessage(message, 100L, ChatMessageCapture.MessageSource.SYSTEM)
+        );
+
+        assertEquals(List.of(message), CommandExecutor.selectMessagesForOutcome("time set 1000", messages));
+    }
+
+    @Test
+    public void gamemodeEffectAndEnchantMessagesAreSelectedForTheirCommands() {
+        assertSelected("gamemode creative", "Set own game mode to Creative Mode");
+        assertSelected("effect give @s minecraft:speed 30 1", "Applied effect Speed to Player248");
+        assertSelected("enchant @s minecraft:sharpness 5", "Applied enchantment Sharpness V to Player248's item");
+    }
+
+    @Test
+    public void gamemodeMessageIsNotSelectedForOtherVerb() {
+        List<ChatMessageCapture.CapturedMessage> messages = List.of(
+            new ChatMessageCapture.CapturedMessage(
+                "Set own game mode to Creative Mode", 100L, ChatMessageCapture.MessageSource.SYSTEM)
+        );
+
+        assertEquals(List.of(), CommandExecutor.selectMessagesForOutcome("time set day", messages));
+    }
+
+    private static void assertSelected(String command, String message) {
+        List<ChatMessageCapture.CapturedMessage> messages = List.of(
+            new ChatMessageCapture.CapturedMessage(message, 100L, ChatMessageCapture.MessageSource.SYSTEM)
+        );
+        assertEquals(List.of(message), CommandExecutor.selectMessagesForOutcome(command, messages));
+    }
 }
