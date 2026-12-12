@@ -33,7 +33,9 @@ This branch ports `mcp-server-mod` from Minecraft `26.3` to Minecraft `26.4`, bo
 | --- | --- |
 | `int n = commands.getDispatcher().execute(command, source)` | `commands.performPrefixedCommand(source.withCallback((success, result) -> ...), command)` |
 
-`performPrefixedCommand` is the vanilla path (`trimOptionalPrefix` -> `parseBox().parse(..., ParseContext.of(source))` -> `performCommand`). The success count is now collected from `CommandSourceStack.withCallback(CommandResultCallback)`, summing `result` for successful results, so the existing `successCount > 0` check keeps its meaning. Parse and execution errors are sent to the source by vanilla and end up in the captured messages (previously a parse error surfaced as an exception, `Execution failed: …`).
+`performPrefixedCommand` is the vanilla path (`trimOptionalPrefix` -> `parseBox().parse(..., ParseContext.of(source))` -> `performCommand`). Success is now taken from `CommandSourceStack.withCallback(CommandResultCallback)`: `successCount` is the number of results reported with `success == true`. Parse and execution errors are sent to the source by vanilla and end up in the captured messages (previously a parse error surfaced as an exception, `Execution failed: …`).
+
+This also fixes a pre-existing issue. The old code treated the command's int return value > 0 as success, but some successful commands return 0 or less. For example, `weather clear` returns its duration argument, which is -1 when omitted, so it was reported as `failed` with the feedback `Set the weather to clear`. The callback's explicit success flag doesn't have this problem.
 
 ### Outcome markers (`CommandOutcomeAnalyzer`, `CommandExecutor`)
 
@@ -77,7 +79,21 @@ On a new singleplayer world (Allow Commands: ON), with no mixin warnings or erro
 | `get_blocks_in_area` | OK; returned the placed `minecraft:gold_block` |
 | `take_screenshot` | OK on Vulkan; 854x480 PNG |
 
+### Dedicated server runtime check (`runServer`)
+
+The dev server was run with `eula=true` set in `run/eula.txt` for the test (reset to `false` afterwards; `run/` is not tracked). With no players online, commands run from the server source at world spawn. The spawn chunk is not loaded on an empty server (`That position is not loaded`), so it was force-loaded first (`forceload add ~ ~` with `validate_safety: false`).
+
+`execute_commands` through `ServerCommandExecutor`:
+
+| Command | Result |
+| --- | --- |
+| `say …`, `time set day`, `/time set noon` (leading slash), `weather clear`, `weather rain 600`, `setblock … gold_block`, `fill … glass`, `summon minecraft:pig …` | `success`, with game feedback in the summary |
+| repeated `setblock` | `failed`: Could not set the block |
+| `setblock … minecraft:not_a_block` | `failed`: Unknown block type … |
+| `tp @a ~ ~ ~` (no players) | `failed`: No entity was found |
+
+`get_blocks_in_area` returned the placed gold block and glass. No errors were logged by the mod.
+
 ## Follow-up
 
-- `ServerCommandExecutor` (dedicated server only) compiles against the new API but has not been exercised at runtime: the dev server stops at the EULA prompt. Run `execute_commands` against a dedicated server once.
 - Re-test `take_screenshot` with the OpenGL backend on a real display.
