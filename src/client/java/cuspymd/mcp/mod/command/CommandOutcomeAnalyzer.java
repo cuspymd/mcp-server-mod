@@ -3,6 +3,8 @@ package cuspymd.mcp.mod.command;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 public final class CommandOutcomeAnalyzer {
     private static final List<String> FAILURE_MARKERS = List.of(
@@ -23,10 +25,23 @@ public final class CommandOutcomeAnalyzer {
         "gave",
         "set the weather",
         "set the time",
+        // time set <marker>: "Set %s to time marker %s"
+        // (the no-op "Clock %s is already at time marker %s" says "at", not "to")
+        "to time marker",
         "filled",
         "set block",
-        "changed the block"
+        "changed the block",
+        // gamemode: "Set own game mode to %s" / "Set %s's game mode to %s"
+        "game mode to",
+        // effect give: "Applied effect %s to %s" (failure is "Unable to apply this effect ...")
+        "applied effect",
+        // enchant: "Applied enchantment %s to %s's item"
+        "applied enchantment"
     );
+
+    // time set <ticks>: "Set %s to %s tick(s)". Anchored at the start so the no-op
+    // "Clock %s is already set to %s tick(s)" is not treated as a change.
+    private static final Pattern TIME_SET_TICKS = Pattern.compile("^set \\S+ to -?\\d+ tick\\(s\\)");
 
     private CommandOutcomeAnalyzer() {
     }
@@ -36,7 +51,26 @@ public final class CommandOutcomeAnalyzer {
     }
 
     static boolean hasSuccessMarker(String message) {
-        return containsAnyMarker(message, SUCCESS_MARKERS);
+        return containsAnyMarker(message, SUCCESS_MARKERS) || isTimeSetTicks(message);
+    }
+
+    /**
+     * Success feedback of the {@code time set} command, in any of its forms:
+     * "Set the time to %s", "Set %s to time marker %s" or "Set %s to %s tick(s)".
+     */
+    static boolean isTimeSetSuccess(String message) {
+        if (message == null) {
+            return false;
+        }
+        String normalized = message.toLowerCase(Locale.ROOT);
+        return normalized.contains("set the time")
+            || normalized.contains("to time marker")
+            || isTimeSetTicks(normalized);
+    }
+
+    private static boolean isTimeSetTicks(String message) {
+        return message != null
+            && TIME_SET_TICKS.matcher(message.strip().toLowerCase(Locale.ROOT)).find();
     }
 
     static boolean hasKnownOutcomeMarker(String message) {
@@ -51,12 +85,12 @@ public final class CommandOutcomeAnalyzer {
             return new Outcome(false, false, "execution_error", summary);
         }
 
-        Optional<String> firstFailure = firstMatching(chatMessages, FAILURE_MARKERS);
+        Optional<String> firstFailure = firstMatching(chatMessages, CommandOutcomeAnalyzer::hasFailureMarker);
         if (firstFailure.isPresent()) {
             return new Outcome(true, false, "rejected_by_game", firstFailure.get());
         }
 
-        Optional<String> firstSuccess = firstMatching(chatMessages, SUCCESS_MARKERS);
+        Optional<String> firstSuccess = firstMatching(chatMessages, CommandOutcomeAnalyzer::hasSuccessMarker);
         if (firstSuccess.isPresent()) {
             return new Outcome(true, true, "applied", firstSuccess.get());
         }
@@ -68,13 +102,13 @@ public final class CommandOutcomeAnalyzer {
         return new Outcome(true, null, "unknown", "No command feedback captured");
     }
 
-    private static Optional<String> firstMatching(List<String> messages, List<String> markers) {
+    private static Optional<String> firstMatching(List<String> messages, Predicate<String> matcher) {
         if (messages == null || messages.isEmpty()) {
             return Optional.empty();
         }
 
         for (String message : messages) {
-            if (containsAnyMarker(message, markers)) {
+            if (matcher.test(message)) {
                 return Optional.of(message);
             }
         }
