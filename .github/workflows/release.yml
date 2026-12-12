@@ -1,0 +1,126 @@
+# Build the mod and publish a GitHub release with the jar attached.
+#
+# Run it from the Actions tab (Release -> Run workflow) on main, or push a
+# v<version> tag. The version must match mod_version in gradle.properties,
+# and the release body is read from docs/release-notes/<version>.md.
+
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.3.0+mc26.3 (empty = mod_version from gradle.properties)'
+        required: false
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mod_version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '[:space:]')
+          if [ "$EVENT_NAME" = "push" ]; then
+            version="${REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="${INPUT_VERSION#v}"
+          else
+            version="$mod_version"
+          fi
+          if [ "$version" != "$mod_version" ]; then
+            echo "::error::Version $version does not match mod_version=$mod_version in gradle.properties"
+            exit 1
+          fi
+          notes="docs/release-notes/${version}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::Release notes not found: $notes"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: check release does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists"
+            exit 1
+          fi
+
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+      - name: setup jdk
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build
+
+      - name: locate jar
+        id: jar
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          name=$(sed -n 's/^archives_base_name=//p' gradle.properties | tr -d '[:space:]')
+          jar="build/libs/${name}-${VERSION}.jar"
+          if [ ! -f "$jar" ]; then
+            echo "::error::Expected jar not found: $jar"
+            ls -la build/libs
+            exit 1
+          fi
+          echo "path=$jar" >> "$GITHUB_OUTPUT"
+
+      - name: create tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists; push the tag or delete it first"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NOTES: ${{ steps.version.outputs.notes }}
+          JAR: ${{ steps.jar.outputs.path }}
+        run: |
+          gh release create "$TAG" "$JAR" \
+            --title "$TAG" \
+            --notes-file "$NOTES" \
+            --verify-tag
