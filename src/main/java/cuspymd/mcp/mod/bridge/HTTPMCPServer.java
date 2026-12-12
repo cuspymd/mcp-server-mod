@@ -94,7 +94,8 @@ public class HTTPMCPServer {
             }
             
             if (executor != null) {
-                executor.shutdown();
+                // Interrupt in-flight requests so they cannot delay JVM exit
+                executor.shutdownNow();
             }
             
             LOGGER.info("HTTP MCP Server stopped");
