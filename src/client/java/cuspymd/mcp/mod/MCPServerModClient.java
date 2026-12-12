@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import cuspymd.mcp.mod.bridge.HTTPMCPServer;
 import cuspymd.mcp.mod.config.MCPConfig;
 import cuspymd.mcp.mod.utils.ScreenshotUtils;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,10 @@ public class MCPServerModClient implements ClientModInitializer {
 
 		// Register tick end event for deferred screenshots
 		ClientTickEvents.END_CLIENT_TICK.register(ScreenshotUtils::onEndTick);
+
+		// The HTTP server threads are non-daemon: unless stopped, they keep the JVM alive
+		// until Minecraft's shutdown watchdog kills it and writes a crash report.
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> onClientShutdown());
 		
 		try {
 			MCPConfig config = MCPConfig.load();
@@ -43,10 +48,9 @@ public class MCPServerModClient implements ClientModInitializer {
 		}
 	}
 	
-	public void onClientShutdown() {
+	private void onClientShutdown() {
 		if (httpServer != null) {
 			httpServer.stop();
-			LOGGER.info("HTTP MCP Server stopped");
 		}
 	}
 }
