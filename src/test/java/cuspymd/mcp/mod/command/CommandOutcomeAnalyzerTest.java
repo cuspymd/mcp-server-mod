@@ -164,4 +164,30 @@ public class CommandOutcomeAnalyzerTest {
         assertFalse(CommandOutcomeAnalyzer.isTimeSetSuccess("The time is 6000"));
         assertFalse(CommandOutcomeAnalyzer.isTimeSetSuccess(null));
     }
+
+    // Failure messages that previously matched no failure marker.
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Can't find element 'minecraft:not_an_effect' of type 'minecraft:mob_effect'",
+        "Can't find tag 'minecraft:nope' of type 'minecraft:block'",
+        "Can't give more than 6400 of [Diamond]",
+        "Could not set the block",
+        "Could not parse command: test",
+        "Unable to apply this effect (target is either immune to effects, or has something stronger)",
+        "Unable to summon entity",
+        "That player does not exist",
+        "Time marker minecraft:nope does not exist for clock minecraft:overworld",
+        "No blocks were filled",
+        "No blocks were cloned",
+        "Nothing changed. Targets either have no item in their hands or the enchantment could not be applied",
+        "Too many blocks in the specified area (maximum 32768, but specified 132651)"
+    })
+    public void failureMessagesAreClassifiedAsRejectedByGame(String message) {
+        CommandOutcomeAnalyzer.Outcome outcome = CommandOutcomeAnalyzer.analyze(true, List.of(message), "fallback");
+
+        assertTrue(outcome.accepted());
+        assertFalse(outcome.applied());
+        assertEquals("rejected_by_game", outcome.status());
+        assertEquals(message, outcome.summary());
+    }
 }

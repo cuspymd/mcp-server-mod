@@ -151,4 +151,24 @@ public class CommandExecutorMessageFilterTest {
         );
         assertEquals(List.of(message), CommandExecutor.selectMessagesForOutcome(command, messages));
     }
+
+    @Test
+    public void unknownElementErrorIsSelectedAndRejected() {
+        List<ChatMessageCapture.CapturedMessage> messages = List.of(
+            new ChatMessageCapture.CapturedMessage(
+                "Can't find element 'minecraft:not_an_effect' of type 'minecraft:mob_effect'",
+                100L,
+                ChatMessageCapture.MessageSource.SYSTEM
+            ),
+            new ChatMessageCapture.CapturedMessage(
+                "...s minecraft:not_an_effect<--[HERE]",
+                110L,
+                ChatMessageCapture.MessageSource.SYSTEM
+            )
+        );
+
+        List<String> filtered = CommandExecutor.selectMessagesForOutcome("effect give @s minecraft:not_an_effect", messages);
+
+        assertEquals("rejected_by_game", CommandOutcomeAnalyzer.analyze(true, filtered, "fallback").status());
+    }
 }
